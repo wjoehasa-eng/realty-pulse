@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2F4F6">
+<title>리얼티 펄스 — 단지 실거래·매도 예측</title>
+<meta name="description" content="내 단지 실거래와 매매 호가를 한 화면에 모아 추이를 보고, 매도 예상가와 순수령액을 계산하는 설치형 웹앱.">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./icon-192.png">
+<style>
+:root{
+  --bg:#F2F4F6; --card:#FFFFFF; --ink:#191F28; --ink2:#333D4B; --sub:#8B95A1; --line:#E5E8EB;
+  --blue:#3182F6; --blue-weak:#E8F0FE; --green:#00B76A; --green-weak:#E6F8F0;
+  --red:#F04452; --red-weak:#FDECEE; --orange:#F59E0B; --orange-weak:#FFF7E6;
+  --radius:18px; --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(15,23,42,.05);
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",system-ui,"Segoe UI",Roboto,sans-serif;
+  font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;padding-bottom:calc(28px + var(--safe-b))}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none !important}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+
+/* ───────── 헤더 */
+header{padding:22px 0 6px}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:30px;height:30px;border-radius:9px;background:var(--blue);display:grid;place-items:center;flex:0 0 auto}
+.logo svg{width:19px;height:19px;display:block}
+.brand h1{font-size:17px;margin:0;letter-spacing:-.3px;font-weight:800}
+.brand .sub{font-size:12px;color:var(--sub);margin-left:auto;display:flex;align-items:center;gap:6px}
+.gear{font-size:16px;line-height:1;padding:6px 8px;border-radius:10px;color:#6B7684;background:#fff;box-shadow:var(--shadow)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--sub);display:inline-block}
+.dot.ok{background:var(--green)} .dot.err{background:var(--red)} .dot.idle{background:var(--orange)}
+.title-row{margin-top:16px}
+.complex{font-size:22px;font-weight:800;letter-spacing:-.6px;margin:0}
+.complex .area{font-size:14px;font-weight:600;color:var(--sub);margin-left:6px;letter-spacing:0}
+.meta-line{font-size:12.5px;color:var(--sub);margin-top:5px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* ───────── 안내 배너 */
+.banner{margin-top:14px;border-radius:14px;padding:13px 15px;font-size:13px;display:flex;gap:10px;align-items:flex-start}
+.banner.info{background:var(--blue-weak);color:#1B4B91}
+.banner.demo{background:var(--orange-weak);color:#8A5B00}
+.banner b{font-weight:700}
+.banner button{font-weight:700;text-decoration:underline;white-space:nowrap}
+
+/* ───────── 요약 카드 */
+.summary{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+@media(min-width:560px){.summary{grid-template-columns:repeat(4,1fr)}}
+.stat{background:var(--card);border-radius:16px;padding:14px 14px 13px;box-shadow:var(--shadow)}
+.card .stat{background:#F7F9FB;box-shadow:none;border-radius:14px}
+.card .stat.hl{background:#EFF5FF}
+.stat .k{font-size:12px;color:var(--sub);font-weight:600}
+.stat .v{font-size:19px;font-weight:800;letter-spacing:-.5px;margin-top:6px;white-space:nowrap}
+.stat .d{font-size:11.5px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat.hl{background:linear-gradient(180deg,#fff,#F7FAFF)}
+.stat .v.up{color:var(--red)} .stat .v.down{color:var(--blue)}
+
+/* ───────── 탭 */
+.tabs{display:flex;gap:6px;background:#E9ECEF;border-radius:14px;padding:4px;margin:16px 0 14px;position:sticky;top:8px;z-index:20}
+.tabs button{flex:1;padding:10px 6px;border-radius:11px;font-size:13.5px;font-weight:700;color:#6B7684;transition:background .15s,color .15s,box-shadow .15s}
+.tabs button[aria-selected="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+
+/* ───────── 카드 */
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 4px;letter-spacing:-.3px;font-weight:800}
+.card .hint{font-size:12.5px;color:var(--sub);margin:0 0 12px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.card-head h2{margin:0}
+.seg{display:flex;gap:4px;background:#F2F4F6;border-radius:10px;padding:3px}
+.seg button{padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;color:#6B7684}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.07)}
+
+/* ───────── 차트 */
+.chart-wrap{position:relative;margin:2px -6px 0}
+svg.chart{display:block;width:100%;height:auto}
+.chart .axis{font-size:10px;fill:#9AA3AD}
+.chart .grid{stroke:#EEF1F4;stroke-width:1}
+.chart .band{fill:rgba(49,130,246,.10)}
+.chart .band-edge{stroke:#3182F6;stroke-opacity:.35;stroke-dasharray:4 4;stroke-width:1}
+.chart .trend{fill:none;stroke:#3182F6;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+.chart .dot{fill:#fff;stroke:#3182F6;stroke-width:1.8}
+.chart .dot.cancel{stroke:#C9CED6;fill:#F2F4F6}
+.chart .lbl{font-size:10px;fill:#3182F6;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--sub);margin-top:8px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
+
+/* ───────── 리스트 */
+.rows{margin-top:4px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-top:1px solid #F2F4F6;width:100%;text-align:left}
+.row:first-child{border-top:0}
+.row .l{flex:1;min-width:0}
+.row .t{font-size:14px;font-weight:700;letter-spacing:-.2px}
+.row .s{font-size:12px;color:var(--sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .r{text-align:right;flex:0 0 auto}
+.row .p{font-size:14.5px;font-weight:800;letter-spacing:-.3px}
+.row .m{font-size:11.5px;color:var(--sub);margin-top:2px}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:1px}
+.tag.cancel{background:#F2F4F6;color:#8B95A1}
+.tag.new{background:var(--blue-weak);color:#1B4B91}
+.tag.jeonse{background:var(--green-weak);color:#0B7A4B}
+.empty{padding:26px 8px;text-align:center;color:var(--sub);font-size:13px}
+
+/* ───────── 버튼 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:11px 14px;font-size:13.5px;font-weight:700;background:#F2F4F6;color:var(--ink2)}
+.btn.primary{background:var(--blue);color:#fff}
+.btn.block{width:100%}
+.btn.sm{padding:8px 11px;font-size:12.5px;border-radius:10px}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.5}
+.link-btn{font-size:12.5px;font-weight:700;color:var(--blue)}
+
+/* ───────── 계산기 */
+.field{margin-bottom:10px}
+.field label{display:block;font-size:12px;font-weight:700;color:#6B7684;margin-bottom:5px}
+.field .inline{display:flex;gap:8px;align-items:center}
+input[type=text],input[type=number],input[type=date],select,textarea{
+  width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:15px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(49,130,246,.12)}
+.unit{font-size:12.5px;color:var(--sub);white-space:nowrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.result{background:#F7F9FB;border-radius:14px;padding:14px;margin-top:6px}
+.result .line{display:flex;justify-content:space-between;font-size:13px;color:#4E5968;padding:4px 0}
+.result .line.minus span:last-child{color:var(--red)}
+.result .total{border-top:1px solid #E5E8EB;margin-top:8px;padding-top:10px;display:flex;justify-content:space-between;align-items:baseline}
+.result .total .k{font-size:13px;font-weight:700}
+.result .total .v{font-size:22px;font-weight:800;letter-spacing:-.6px;color:var(--blue)}
+.scn{display:flex;gap:8px;margin-top:4px}
+.scn .box{flex:1;border-radius:14px;padding:12px;background:#F7F9FB;border:1px solid #EEF1F4}
+.scn .box .k{font-size:11.5px;font-weight:700;color:#6B7684}
+.scn .box .v{font-size:16px;font-weight:800;margin-top:5px;letter-spacing:-.4px;white-space:nowrap}
+.scn .box .d{font-size:11px;color:var(--sub);margin-top:3px;word-break:keep-all}
+.scn .box.base{background:var(--blue-weak);border-color:#D3E2FD}
+
+/* ───────── 모달 */
+.sheet-bg{position:fixed;inset:0;background:rgba(17,24,39,.42);opacity:0;pointer-events:none;transition:opacity .18s;z-index:50}
+.sheet-bg.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:51;background:#fff;border-radius:20px 20px 0 0;
+  padding:18px 16px calc(18px + var(--safe-b));transform:translateY(102%);transition:transform .22s ease;max-height:92vh;overflow:auto}
+.sheet.on{transform:translateY(0)}
+.sheet .grab{width:38px;height:4px;border-radius:2px;background:#E5E8EB;margin:0 auto 12px}
+.sheet h3{margin:0 0 14px;font-size:17px;letter-spacing:-.4px}
+.sheet .actions{display:flex;gap:8px;margin-top:16px}
+.sheet .actions .btn{flex:1;padding:13px}
+
+/* 토스트 */
+#toast{position:fixed;left:50%;bottom:calc(24px + var(--safe-b));transform:translate(-50%,20px);background:#191F28;color:#fff;
+  font-size:13px;padding:11px 16px;border-radius:12px;opacity:0;transition:.2s;z-index:80;pointer-events:none;max-width:88vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* 설정 */
+.kv{font-size:12.5px;color:var(--sub);line-height:1.7}
+.note{font-size:11.5px;color:var(--sub);line-height:1.6;margin-top:10px}
+.foot{text-align:center;color:#AEB6BF;font-size:11px;padding:18px 0 4px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 20V9.5L12 4l8 5.5V20"/><path d="M9.5 20v-5.5h5V20"/><path d="M15.5 9l3.5-3.2"/><path d="M16.8 5.2h2.6V8"/>
+        </svg>
+      </div>
+      <h1>리얼티 펄스</h1>
+      <div class="sub"><span id="connDot" class="dot idle"></span><span id="connTxt">연결 확인 중</span><button class="gear" id="btnSettings" aria-label="설정">⚙</button></div>
+    </div>
+
+    <div class="title-row">
+      <h2 class="complex"><span id="complexText">내 단지 시세 추적기</span><span class="area" id="areaLabel"></span></h2>
+      <div class="meta-line">
+        <span id="metaLine">실거래·호가·매도 예측</span>
+      </div>
+    </div>
+
+    <div id="bannerNoSheet" class="banner info hidden">
+      <div><b>시트를 연결하면 내 단지 데이터가 표시됩니다.</b><br>
+      오른쪽 ⚙ 설정에서 구글 시트 웹앱 주소(<code>/exec</code>)를 붙여 넣으세요. 지금은 예시 데이터로 화면을 보여 줍니다.</div>
+    </div>
+    <div id="bannerDemo" class="banner demo hidden">
+      <div><b>예시 데이터로 보는 중입니다.</b> 실제 단지와 무관한 가상의 숫자입니다.</div>
+      <button id="btnDemoConnect">시트 연결</button>
+    </div>
+  </header>
+
+  <section class="summary" id="summary"></section>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-view="trend" aria-selected="true">📈 시세 추이</button>
+    <button role="tab" data-view="listings" aria-selected="false">🏷️ 현재 호가</button>
+    <button role="tab" data-view="forecast" aria-selected="false">🧮 매도 예측</button>
+  </nav>
+
+  <!-- ══════════ 시세 추이 -->
+  <section id="view-trend">
+    <div class="card">
+      <div class="card-head">
+        <h2>실거래 추이</h2>
+        <div class="seg" id="periodSeg">
+          <button data-period="all" aria-pressed="true">전체</button>
+          <button data-period="12" aria-pressed="false">1년</button>
+          <button data-period="6" aria-pressed="false">6개월</button>
+        </div>
+      </div>
+      <div class="chart-wrap"><svg class="chart" id="chart" viewBox="0 0 720 300" role="img" aria-label="실거래가 추이 차트"></svg></div>
+      <div class="legend">
+        <span><i style="background:#3182F6"></i>실거래</span>
+        <span><i style="background:#B9D3FB"></i>추세(가중평균)</span>
+        <span><i style="background:rgba(49,130,246,.25)"></i>현재 호가 범위</span>
+      </div>
+    </div>
+
+    <div class="card" id="jeonseCard">
+      <h2>전세 시세 참고</h2>
+      <p class="hint" id="jeonseHint">같은 면적의 전세 실거래(보증금)입니다. 매도 시 갈아타기·월세 전환 판단에 씁니다.</p>
+      <div class="summary" style="margin-top:0;grid-template-columns:repeat(3,1fr)">
+        <div class="stat"><div class="k">최근 전세</div><div class="v" id="jsLatest">-</div><div class="d" id="jsLatestD"></div></div>
+        <div class="stat"><div class="k">최근 6개월 중간값</div><div class="v" id="jsMed">-</div><div class="d" id="jsMedD"></div></div>
+        <div class="stat"><div class="k">매매가 대비</div><div class="v" id="jsRatio">-</div><div class="d">전세가율</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>실거래 내역 <span id="tradeCount" class="hint" style="margin:0"></span></h2>
+        <button class="btn sm primary" id="btnAddTrade">+ 거래 추가</button>
+      </div>
+      <div class="rows" id="tradeRows"></div>
+    </div>
+  </section>
+
+  <!-- ══════════ 현재 호가 -->
+  <section id="view-listings" class="hidden">
+    <div class="card">
+      <h2>호가 요약</h2>
+      <h2 class="hint" style="margin:0 0 12px" id="listSummaryHint"></h2>
+      <div class="summary" style="margin-top:0">
+        <div class="stat"><div class="k">최저 호가</div><div class="v" id="lstMin">-</div><div class="d" id="lstMinD"></div></div>
+        <div class="stat"><div class="k">중간값</div><div class="v" id="lstMed">-</div><div class="d">호가 기준</div></div>
+        <div class="stat"><div class="k">최고 호가</div><div class="v" id="lstMax">-</div><div class="d" id="lstMaxD"></div></div>
+        <div class="stat hl"><div class="k">실거래 대비</div><div class="v" id="lstGap">-</div><div class="d" id="lstGapD"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>매물 <span id="listingCount" class="hint" style="margin:0"></span></h2>
+        <button class="btn sm primary" id="btnAddListing">+ 호가 추가</button>
+      </div>
+      <div class="rows" id="listingRows"></div>
+    </div>
+  </section>
+
+  <!-- ══════════ 매도 예측 -->
+  <section id="view-forecast" class="hidden">
+    <div class="card">
+      <h2>예상 매도가</h2>
+      <p class="hint" id="fcHint">최근 실거래 추세와 현재 호가를 함께 본 통계적 참고치입니다.</p>
+      <div class="scn" id="fcScenarios"></div>
+      <div id="fcBasis" class="note"></div>
+    </div>
+
+    <div class="card">
+      <h2>매도 순수령액 계산기</h2>
+      <p class="hint">예상 매도가에서 대출·중개보수·기타 비용을 뺀 실제 손에 들어오는 금액입니다.</p>
+
+      <div class="field">
+        <label for="calcPrice">예상 매도가</label>
+        <div class="inline">
+          <input type="text" id="calcPrice" inputmode="numeric" placeholder="0">
+          <span class="unit">만원</span>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="calcLoan">잔여 대출</label>
+          <div class="inline"><input type="text" id="calcLoan" inputmode="numeric" placeholder="0"><span class="unit">만원</span></div>
+        </div>
+        <div class="field">
+          <label for="calcOther">기타 비용</label>
+          <div class="inline"><input type="text" id="calcOther" inputmode="numeric" placeholder="0"><span class="unit">만원</span></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>중개보수</label>
+        <div class="inline" style="gap:6px">
+          <div class="seg" id="feeMode" style="flex:0 0 auto">
+            <button data-fee="auto" aria-pressed="true">자동(법정 상한)</button>
+            <button data-fee="manual" aria-pressed="false">직접 입력</button>
+          </div>
+          <input type="number" id="calcRate" inputmode="decimal" step="0.01" placeholder="0.4" style="max-width:110px">
+          <span class="unit">%</span>
+        </div>
+        <div class="note" id="feeHint" style="margin-top:7px">자동: 매매가 구간별 상한 요율 + 부가세 10%</div>
+      </div>
+
+      <div class="result" id="calcResult"></div>
+      <div class="actions" style="display:flex;gap:8px;margin-top:12px">
+        <button class="btn primary block" id="btnSaveScenario">시나리오로 저장</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>저장한 시나리오</h2>
+      <p class="hint">시트에 저장됩니다. 같은 이름으로 다시 저장하면 새로 쌓입니다.</p>
+      <div class="rows" id="scenarioRows"></div>
+    </div>
+  </section>
+
+  <div class="foot">
+    실거래는 국토교통부 실거래가 공개시스템, 호가는 매물 사이트 공개 정보를 바탕으로 합니다.<br>
+    예상 매도가는 통계적 참고치이며 실제 시세·거래 결과를 보장하지 않습니다.
+  </div>
+</div>
+
+<!-- ══════════ 모달 -->
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="grab"></div>
+  <h3 id="sheetTitle">제목</h3>
+  <div id="sheetBody"></div>
+  <div class="actions" id="sheetActions"></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ════════════════════════════════════════════════════════════════════
+   리얼티 펄스 — 단지 실거래·호가·매도 예측
+   · 코드에는 특정 단지·주소·사람 정보가 없습니다. 실제 데이터는
+     연결한 구글 시트(#s=)에서만 읽습니다.
+   ════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  var LS = { url: 'realty-pulse.url', area: 'realty-pulse.area', data: 'realty-pulse.data' };
+  var state = { url: '', data: null, demo: false, view: 'trend', period: 'all', area: null, feeMode: 'auto' };
+
+  var $ = function (s, el) { return (el || document).querySelector(s); };
+  var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+
+  /* ───────────── 값 도우미 */
+  function fmtEok(manwon) {
+    if (manwon === null || manwon === undefined || manwon === '' || isNaN(Number(manwon))) return '-';
+    var v = Number(manwon), eok = Math.floor(v / 10000), rest = Math.round(v % 10000);
+    if (!eok) return rest.toLocaleString('ko-KR') + '만';
+    return eok + '억' + (rest ? ' ' + rest.toLocaleString('ko-KR') : '');
+  }
+  function fmtMan(v) {
+    if (v === null || v === undefined || v === '' || isNaN(Number(v))) return '-';
+    return Math.round(Number(v)).toLocaleString('ko-KR') + '만';
+  }
+  function fmtWon(v) {
+    if (v === null || v === undefined || v === '' || isNaN(Number(v))) return '-';
+    var n = Math.round(Number(v)), eok = Math.floor(n / 10000), rest = n % 10000;
+    if (!eok) return rest.toLocaleString('ko-KR') + '만원';
+    return eok + '억' + (rest ? ' ' + rest.toLocaleString('ko-KR') + '만' : '') + '원';
+  }
+  function fmtPct(v, digits) {
+    if (v === null || v === undefined || isNaN(v)) return '-';
+    var n = Number(v), s = n.toFixed(digits === undefined ? 1 : digits);
+    return (n > 0 ? '+' : '') + s + '%';
+  }
+  function d2(s) { return String(s || '').slice(0, 10); }
+  function dLabel(s) { var p = d2(s).split('-'); return p.length >= 3 ? Number(p[0]) + '.' + Number(p[1]) + '.' + Number(p[2]) : s; }
+  function dShort(s) { var p = d2(s).split('-'); return p.length >= 2 ? Number(p[0]) % 100 + '.' + p[1] : s; }
+  function dayDiff(a, b) { return Math.round((new Date(b) - new Date(a)) / 86400000); }
+  function todayISO() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function uid(p) { return (p || 'X') + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+  function b64encode(s) { try { return btoa(unescape(encodeURIComponent(s))).replace(/=+$/, ''); } catch (e) { return ''; } }
+  function b64decode(s) {
+    try {
+      var p = String(s).replace(/-/g, '+').replace(/_/g, '/');
+      while (p.length % 4) p += '=';
+      return decodeURIComponent(escape(atob(p)));
+    } catch (e) { return ''; }
+  }
+  function toast(msg) {
+    var t = $('#toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(t._tm); t._tm = setTimeout(function () { t.classList.remove('on'); }, 2200);
+  }
+
+  /* ───────────── 예시 데이터 (전부 가상) */
+  function demoData() {
+    function T(date, price, floor, area, memo) {
+      return { id: uid('D'), date: date, price: price, floor: floor, area: area, kind: '매매', canceled: 'N', dealType: '중개거래', memo: memo || '' };
+    }
+    return {
+      meta: {
+        complexName: '샘플아파트', address: '예시 지역', area: 84.97, areaLabel: '전용 84.97㎡ (25.7평)',
+        unitType: '아파트', households: 620, floors: 25, builtYear: 2019, lastSync: todayISO(),
+        loanBalance: 12000, brokerRate: 0.4, otherCost: 0, currencyUnit: '만원', dataSource: '예시 데이터'
+      },
+      trades: [
+        T('2023-01-14', 81500, 12, 84.97), T('2023-04-02', 80200, 8, 84.97),
+        T('2023-08-19', 79000, 15, 84.97), T('2023-11-27', 80500, 21, 84.97),
+        T('2024-02-11', 82000, 10, 84.97), T('2024-05-30', 83800, 19, 84.97),
+        T('2024-09-07', 84600, 6, 84.97), T('2024-12-21', 86200, 23, 84.97),
+        T('2025-03-15', 85800, 14, 84.97), T('2025-06-08', 87600, 17, 84.97),
+        T('2025-07-24', 89000, 22, 84.97, '해제된 계약'), T('2025-10-02', 88400, 9, 84.97),
+        T('2026-02-18', 90100, 20, 84.97), T('2026-05-06', 89600, 11, 84.97),
+        T('2026-08-23', 91200, 24, 84.97), T('2026-11-09', 90800, 16, 84.97)
+      ].map(function (t, i) { if (i === 11) t.canceled = 'Y'; return t; }),
+      listings: [
+        { id: uid('D'), date: '2026-12-10', price: 92000, floor: 18, direction: '남향', feature: '입주 가능, 로얄층', agency: '예시 공인중개사', source: '예시', status: '판매중' },
+        { id: uid('D'), date: '2026-12-08', price: 94000, floor: 7, direction: '남동향', feature: '세입자 있음', agency: '예시 부동산', source: '예시', status: '판매중' },
+        { id: uid('D'), date: '2026-12-03', price: 90000, floor: 12, direction: '남서향', feature: '급매', agency: '예시 부동산', source: '예시', status: '판매중' },
+        { id: uid('D'), date: '2026-11-28', price: 95000, floor: 21, direction: '남향', feature: '리모델링', agency: '예시 공인중개사', source: '예시', status: '판매중' }
+      ],
+      scenarios: []
+    };
+  }
+
+  /* ───────────── 데이터 접근 */
+  function meta() { return (state.data && state.data.meta) || {}; }
+  function areaMain() {
+    var a = Number(meta().area);
+    return isNaN(a) || !a ? 84.97 : a;
+  }
+  function areaEq(a, b) { return Math.abs(Number(a) - Number(b)) < 0.02; }
+
+  function tradesAll() {
+    var d = (state.data && state.data.trades) || [];
+    return d.map(function (t) {
+      return {
+        id: t.id, date: d2(t.date), price: Number(t.price) || 0, floor: Number(t.floor) || 0,
+        area: Number(t.area) || areaMain(), kind: t.kind || '매매',
+        canceled: String(t.canceled || 'N').toUpperCase() === 'Y',
+        dealType: t.dealType || '', memo: t.memo || ''
+      };
+    }).filter(function (t) { return t.price > 0 && t.date; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  }
+  function tradesSale() {
+    var a = state.area || areaMain();
+    return tradesAll().filter(function (t) { return t.kind === '매매' && areaEq(t.area, a); });
+  }
+  function tradesValid() { return tradesSale().filter(function (t) { return !t.canceled; }); }
+  function tradesJeonse() {
+    var a = state.area || areaMain();
+    return tradesAll().filter(function (t) { return t.kind === '전세' && areaEq(t.area, a); });
+  }
+  function listings() {
+    return ((state.data && state.data.listings) || []).map(function (l) {
+      return {
+        id: l.id, date: d2(l.date) || '', price: Number(l.price) || 0, floor: Number(l.floor) || 0,
+        direction: l.direction || '', feature: l.feature || '', agency: l.agency || '',
+        source: l.source || '', status: l.status || '판매중'
+      };
+    }).filter(function (l) { return l.price > 0; })
+      .sort(function (a, b) { return a.price - b.price; });
+  }
+  function scenarios() {
+    return ((state.data && state.data.scenarios) || []).slice().sort(function (a, b) {
+      return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+    });
+  }
+
+  /* ───────────── 통계 */
+  function mean(arr) { if (!arr.length) return null; return arr.reduce(function (s, v) { return s + v; }, 0) / arr.length; }
+  function median(arr) {
+    if (!arr.length) return null;
+    var s = arr.slice().sort(function (a, b) { return a - b; }), m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  function stddev(arr) {
+    if (arr.length < 2) return 0;
+    var m = mean(arr);
+    return Math.sqrt(arr.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / (arr.length - 1));
+  }
+  function withinMonths(list, months, baseISO) {
+    if (months === 'all') return list.slice();
+    var base = baseISO ? new Date(baseISO) : new Date();
+    var from = new Date(base.getFullYear(), base.getMonth() - Number(months), base.getDate());
+    return list.filter(function (t) { return new Date(t.date) >= from; });
+  }
+  function lastTrade() { var v = tradesValid(); return v.length ? v[v.length - 1] : null; }
+
+  function summary() {
+    var v = tradesValid();
+    var latest = v.length ? v[v.length - 1] : null;
+    var m6 = withinMonths(v, 6), m12 = withinMonths(v, 12);
+    var max = v.reduce(function (a, t) { return (!a || t.price > a.price) ? t : a; }, null);
+    var prev = latest ? v.filter(function (t) { return t !== latest; }) : [];
+    var prevTrade = prev.length ? prev[prev.length - 1] : null;
+    return {
+      latest: latest, prevTrade: prevTrade,
+      avg6: mean(m6.map(function (t) { return t.price; })),
+      avg12: mean(m12.map(function (t) { return t.price; })),
+      n6: m6.length, n12: m12.length, max: max,
+      changePct: latest && prevTrade ? (latest.price - prevTrade.price) / prevTrade.price * 100 : null
+    };
+  }
+
+  /* 선형회귀: x = 경과 월, y = 가격 */
+  function linreg(points) {
+    var n = points.length;
+    if (n < 2) return null;
+    var sx = 0, sy = 0, sxx = 0, sxy = 0;
+    points.forEach(function (p) { sx += p.x; sy += p.y; sxx += p.x * p.x; sxy += p.x * p.y; });
+    var den = n * sxx - sx * sx;
+    if (!den) return null;
+    var slope = (n * sxy - sx * sy) / den;
+    var intercept = (sy - slope * sx) / n;
+    return { slope: slope, intercept: intercept, at: function (x) { return slope * x + intercept; } };
+  }
+
+  /* 최근 거래에 큰 가중치를 주는 이동평균 */
+  function weightedAvg(list) {
+    if (!list.length) return null;
+    var ws = 0, s = 0;
+    list.forEach(function (t, i) { var w = i + 1; s += t.price * w; ws += w; });
+    return s / ws;
+  }
+
+  function forecast() {
+    var v = tradesValid();
+    if (!v.length) return null;
+    var baseDate = v[v.length - 1].date;
+    var recent = withinMonths(v, 12, baseDate);
+    if (recent.length < 3) recent = v.slice(-Math.min(6, v.length));
+    var t0 = new Date(recent[0].date);
+    var pts = recent.map(function (t) {
+      var d = new Date(t.date);
+      return { x: (d.getFullYear() - t0.getFullYear()) * 12 + (d.getMonth() - t0.getMonth()) + d.getDate() / 30, y: t.price };
+    });
+    var reg = linreg(pts);
+    var nowX = (function () { var d = new Date(baseDate); return (d.getFullYear() - t0.getFullYear()) * 12 + (d.getMonth() - t0.getMonth()) + d.getDate() / 30; })();
+    var wma = weightedAvg(recent);
+    var prices = recent.map(function (t) { return t.price; });
+    var sd = stddev(prices);
+    var cv = wma ? sd / wma : 0.03;
+    var trend3 = reg ? reg.at(nowX + 3) : wma;
+    var base = (wma * 0.6 + trend3 * 0.4);
+    var lst = listings();
+    var lstMin = lst.length ? lst[0].price : null;
+    var lstMax = lst.length ? lst[lst.length - 1].price : null;
+    var lstMed = median(lst.map(function (l) { return l.price; }));
+    // 보수적: 최근 추세 하단(표준편차 반영)과 최저 호가 중 낮은 쪽
+    var conservative = Math.min(base * (1 - Math.max(0.02, cv * 0.8)), lstMin || base * 0.97);
+    // 낙관적: 회귀+ 변동, 최고 호가를 넘지 않게
+    var optimistic = Math.max(base * (1 + Math.max(0.02, cv * 0.8)), lstMed || base * 1.02);
+    if (lstMax) optimistic = Math.min(optimistic, lstMax);
+    return {
+      baseDate: baseDate, n: recent.length, wma: wma, reg: reg ? reg.at(nowX) : null,
+      slopePerMonth: reg ? reg.slope : 0, sd: sd, cv: cv,
+      conservative: Math.round(conservative / 10) * 10,
+      base: Math.round(base / 10) * 10,
+      optimistic: Math.round(optimistic / 10) * 10,
+      lstMin: lstMin, lstMed: lstMed, lstMax: lstMax,
+      trend3: trend3 ? Math.round(trend3) : null
+    };
+  }
+
+  /* 중개보수: 2021년 개정 상한 요율표 (매매) */
+  function feeRateAuto(price) {
+    var p = Number(price) || 0;
+    if (p < 5000) return 0.6;
+    if (p < 20000) return 0.5;
+    if (p < 90000) return 0.4;
+    if (p < 120000) return 0.5;
+    if (p < 150000) return 0.6;
+    return 0.7;
+  }
+  function feeCap(price) {
+    var p = Number(price) || 0;
+    if (p < 5000) return 25;
+    if (p < 20000) return 80;
+    return Infinity;
+  }
+
+  function calcNet(price, loan, rate, other) {
+    var p = Number(price) || 0;
+    var fee = Math.min(p * (Number(rate) || 0) / 100, feeCap(p));
+    var vat = fee * 0.1;
+    var net = p - (Number(loan) || 0) - fee - vat - (Number(other) || 0);
+    return { price: p, fee: Math.round(fee), vat: Math.round(vat), loan: Number(loan) || 0, other: Number(other) || 0, net: Math.round(net) };
+  }
+
+  /* ───────────── 렌더: 요약 */
+  function renderHeader() {
+    var m = meta();
+    $('#complexText').textContent = m.complexName || '내 단지 시세 추적기';
+    $('#areaLabel').textContent = m.areaLabel || (m.area ? '전용 ' + m.area + '㎡' : '');
+    var bits = [];
+    if (m.unitType) bits.push(m.unitType);
+    if (m.households) bits.push(m.households + '세대');
+    if (m.floors) bits.push('최고 ' + m.floors + '층');
+    if (m.builtYear) bits.push(m.builtYear + '년 준공');
+    if (m.lastSync) bits.push('데이터 ' + d2(m.lastSync));
+    $('#metaLine').textContent = bits.join(' · ') || '실거래·호가·매도 예측';
+    $('#bannerNoSheet').classList.toggle('hidden', !!(state.url || state.forceDemo));
+    $('#bannerDemo').classList.toggle('hidden', !(state.demo && (state.url || state.forceDemo)));
+    setConn(state.url ? (state.demo ? 'idle' : 'ok') : 'idle',
+      state.url ? (state.demo ? '예시 데이터' : '시트 연결됨') : (state.demo ? '예시 데이터' : '시트 미연결'));
+  }
+  function setConn(kind, text) {
+    $('#connDot').className = 'dot ' + kind;
+    $('#connTxt').textContent = text;
+  }
+
+  function renderSummary() {
+    var s = summary();
+    var el = $('#summary');
+    var cards = [];
+    cards.push({
+      k: '최근 실거래가', v: s.latest ? fmtEok(s.latest.price) : '-',
+      d: s.latest ? dLabel(s.latest.date) + ' · ' + s.latest.floor + '층' : '기록 없음',
+      hl: true
+    });
+    cards.push({
+      k: '최근 6개월 평균', v: s.avg6 ? fmtEok(s.avg6) : '-',
+      d: s.n6 + '건 기준', updown: s.avg6 && s.avg12 ? s.avg6 - s.avg12 : null
+    });
+    cards.push({
+      k: '최근 1년 평균', v: s.avg12 ? fmtEok(s.avg12) : '-', d: s.n12 + '건 기준'
+    });
+    cards.push({
+      k: '역대 최고가', v: s.max ? fmtEok(s.max.price) : '-',
+      d: s.max ? dLabel(s.max.date) + ' · ' + s.max.floor + '층' : '기록 없음'
+    });
+    el.innerHTML = cards.map(function (c) {
+      var cls = 'v' + (c.updown === null || c.updown === undefined ? '' : (c.updown > 0 ? ' up' : c.updown < 0 ? ' down' : ''));
+      return '<div class="stat' + (c.hl ? ' hl' : '') + '">' +
+        '<div class="k">' + c.k + '</div>' +
+        '<div class="' + cls + '">' + c.v + '</div>' +
+        '<div class="d">' + esc(c.d) + '</div></div>';
+    }).join('');
+  }
+
+  /* ───────────── 차트 */
+  function renderChart() {
+    var svg = $('#chart');
+    var boxW = Math.max(280, svg.clientWidth || svg.parentNode.clientWidth || 360);
+    var boxH = boxW < 480 ? 230 : 280;
+    svg.setAttribute('viewBox', '0 0 ' + boxW + ' ' + boxH);
+    svg.setAttribute('height', boxH);
+    var W = boxW, H = boxH, padL = 42, padR = 12, padT = 18, padB = 26;
+    var all = tradesSale();
+    if (!all.length) {
+      svg.innerHTML = '<text x="' + (W / 2) + '" y="' + (H / 2) + '" text-anchor="middle" class="axis">거래를 추가하면 추이가 그려집니다</text>';
+      return;
+    }
+    var base = all[all.length - 1].date;
+    var pts = withinMonths(all, state.period, base);
+    if (!pts.length) pts = all.slice(-2);
+    var valid = pts.filter(function (t) { return !t.canceled; });
+    var lst = listings();
+    var lstMin = lst.length ? lst[0].price : null;
+    var lstMax = lst.length ? lst[lst.length - 1].price : null;
+
+    var xs = pts.map(function (t) { return new Date(t.date).getTime(); });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+    var spanMs = Math.max(x1 - x0, 86400000 * 90);
+    x1 = x0 + spanMs * 1.07;
+    var ys = pts.map(function (t) { return t.price; });
+    if (lstMin) ys.push(lstMin);
+    if (lstMax) ys.push(lstMax);
+    var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var padY = Math.max((y1 - y0) * 0.15, 1200);
+    y0 -= padY; y1 += padY;
+
+    function X(t) { return padL + (t - x0) / (x1 - x0) * (W - padL - padR); }
+    function Y(v) { return padT + (1 - (v - y0) / (y1 - y0)) * (H - padT - padB); }
+
+    var out = [];
+    // 가로 격자 + y축 라벨
+    var yTicks = 3;
+    for (var i = 0; i <= yTicks; i++) {
+      var vv = y0 + (y1 - y0) * i / yTicks;
+      var yy = Y(vv);
+      out.push('<line class="grid" x1="' + padL + '" y1="' + yy.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yy.toFixed(1) + '"/>');
+      out.push('<text class="axis" x="' + (padL - 6) + '" y="' + (yy + 3.5).toFixed(1) + '" text-anchor="end">' + (Math.round(vv / 1000) / 10).toFixed(1) + '억</text>');
+    }
+    // 현재 호가 밴드: 최근 거래 시점부터 오른쪽 끝까지
+    if (lstMin && lstMax) {
+      var bandFrom = Math.max(X(xs[xs.length - 1]) - (W - padL - padR) * 0.10, padL);
+      var by1 = Y(lstMax), by2 = Y(lstMin);
+      out.push('<rect class="band" x="' + bandFrom.toFixed(1) + '" y="' + by1.toFixed(1) + '" width="' + Math.max(8, (W - padR - bandFrom)).toFixed(1) + '" height="' + Math.max(1, by2 - by1).toFixed(1) + '" rx="3"/>');
+      out.push('<line class="band-edge" x1="' + padL + '" y1="' + by1.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + by1.toFixed(1) + '"/>');
+      out.push('<line class="band-edge" x1="' + padL + '" y1="' + by2.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + by2.toFixed(1) + '"/>');
+      out.push('<text class="lbl" x="' + (W - padR) + '" y="' + (by1 - 6).toFixed(1) + '" text-anchor="end">현재 호가</text>');
+    }
+    // 추세선: 최근 5개월 가중 이동평균을 월 단위로
+    var mkeys = {};
+    valid.forEach(function (t) { mkeys[t.date.slice(0, 7)] = 1; });
+    var keys = Object.keys(mkeys).sort();
+    var series = [];
+    keys.forEach(function (mk) {
+      var from = addMonths(mk, -5);
+      var arr = valid.filter(function (t) { var k = t.date.slice(0, 7); return k >= from && k <= mk; });
+      if (!arr.length) return;
+      var d = new Date(mk + '-15T00:00:00');
+      if (d.getTime() < x0 || d.getTime() > x1) return;
+      series.push({ x: X(d.getTime()), y: Y(weightedAvg(arr)) });
+    });
+    if (series.length > 1) {
+      out.push('<path class="trend" d="' + series.map(function (p, k) { return (k ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1); }).join(' ') + '"/>');
+    }
+    // 실거래 점
+    pts.forEach(function (t) {
+      var cx = X(new Date(t.date).getTime()), cy = Y(t.price);
+      out.push('<circle class="dot' + (t.canceled ? ' cancel' : '') + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (t.canceled ? 3 : 4) + '"><title>' + dLabel(t.date) + ' ' + fmtEok(t.price) + ' (' + t.floor + '층' + (t.canceled ? ', 해제' : '') + ')</title></circle>');
+    });
+    // 왼쪽 위에 최근 거래 요약 칩
+    if (valid.length) {
+      var lt = valid[valid.length - 1];
+      out.push('<text class="lbl" x="' + (padL + 4) + '" y="' + (padT + 11) + '" text-anchor="start" style="fill:#6B7684;font-weight:600">최근 ' + fmtEok(lt.price) + ' (' + dShort(lt.date).replace('.', '/') + ')</text>');
+    }
+    // x축 라벨 3개
+    for (var k2 = 0; k2 < 3; k2++) {
+      var tt = x0 + (x1 - x0) * k2 / 2;
+      out.push('<text class="axis" x="' + X(tt).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + (k2 === 0 ? 'start' : k2 === 2 ? 'end' : 'middle') + '">' + dShort(new Date(tt).toISOString().slice(0, 10)) + '</text>');
+    }
+    svg.innerHTML = out.join('');
+  }
+  function addMonths(ym, n) {
+    var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1 + n;
+    var d = new Date(y, m, 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  /* ───────────── 렌더: 실거래 목록 */
+  function renderTrades() {
+    var all = tradesSale();
+    var base = all.length ? all[all.length - 1].date : todayISO();
+    var list = withinMonths(all, state.period, base).slice().reverse();
+    $('#tradeCount').textContent = list.length + '건';
+    var el = $('#tradeRows');
+    if (!list.length) {
+      el.innerHTML = '<div class="empty">이 기간에 실거래가 없습니다.<br>「+ 거래 추가」로 직접 넣을 수 있어요.</div>';
+      return;
+    }
+    el.innerHTML = list.map(function (t) {
+      var jeonse = t.kind === '전세';
+      return '<button class="row" data-edit-trade="' + esc(t.id) + '">' +
+        '<div class="l"><div class="t">' + dLabel(t.date) + ' · ' + t.floor + '층' +
+        (jeonse ? '<span class="tag jeonse">전세</span>' : (t.canceled ? '<span class="tag cancel">해제</span>' : '')) + '</div>' +
+        '<div class="s">' + esc(t.dealType || (jeonse ? '전세' : '매매')) + (t.memo ? ' · ' + esc(t.memo) : '') + '</div></div>' +
+        '<div class="r"><div class="p">' + fmtEok(t.price) + '</div><div class="m">' + (jeonse ? '보증금' : '매매가') + '</div></div>' +
+        '</button>';
+    }).join('');
+  }
+
+  /* ───────────── 렌더: 호가 */
+  function renderListings() {
+    var lst = listings();
+    var prices = lst.map(function (l) { return l.price; });
+    var min = prices.length ? Math.min.apply(null, prices) : null;
+    var max = prices.length ? Math.max.apply(null, prices) : null;
+    var med = median(prices);
+    var avgTrade = summary().avg12 || (summary().latest ? summary().latest.price : null);
+    var gap = (med && avgTrade) ? (med - avgTrade) / avgTrade * 100 : null;
+
+    $('#lstMin').textContent = min ? fmtEok(min) : '-';
+    $('#lstMax').textContent = max ? fmtEok(max) : '-';
+    $('#lstMed').textContent = med ? fmtEok(med) : '-';
+    $('#lstGap').textContent = gap === null ? '-' : fmtPct(gap);
+    $('#lstGap').className = 'v' + (gap === null ? '' : gap > 0 ? ' up' : ' down');
+    $('#lstMinD').textContent = min ? lowest(lst).floor + '층' : '';
+    $('#lstMaxD').textContent = max ? highest(lst).floor + '층' : '';
+    $('#lstGapD').textContent = avgTrade ? '최근 1년 실거래 평균 ' + fmtEok(avgTrade) + ' 대비' : '';
+    $('#listSummaryHint').textContent = lst.length
+      ? '매물 ' + lst.length + '건 · 호가 중간값 ' + fmtEok(med)
+      : '등록된 호가가 없습니다';
+
+    $('#listingCount').textContent = lst.length + '건';
+    var el = $('#listingRows');
+    if (!lst.length) {
+      el.innerHTML = '<div class="empty">현재 등록된 매물이 없습니다.<br>「+ 호가 추가」로 매물을 적어 두면 괴리율을 계산합니다.</div>';
+      return;
+    }
+    el.innerHTML = lst.slice().sort(function (a, b) { return b.price - a.price; }).map(function (l) {
+      return '<button class="row" data-edit-listing="' + esc(l.id) + '">' +
+        '<div class="l"><div class="t">' + (l.floor ? l.floor + '층' : '층 미상') + (l.direction ? ' · ' + esc(l.direction) : '') + '</div>' +
+        '<div class="s">' + esc(l.feature || l.agency || '') + '</div></div>' +
+        '<div class="r"><div class="p">' + fmtEok(l.price) + '</div><div class="m">' + esc(l.date ? dLabel(l.date) : '') + '</div></div>' +
+        '</button>';
+    }).join('');
+  }
+  function lowest(lst) { return lst.reduce(function (a, b) { return b.price < a.price ? b : a; }, lst[0]); }
+  function highest(lst) { return lst.reduce(function (a, b) { return b.price > a.price ? b : a; }, lst[0]); }
+
+  /* ───────────── 렌더: 예측 */
+  function renderForecast() {
+    var f = forecast();
+    var box = $('#fcScenarios'), basis = $('#fcBasis');
+    if (!f) {
+      box.innerHTML = '<div class="empty" style="width:100%">실거래가 3건 이상 쌓이면 예측을 계산합니다.</div>';
+      basis.textContent = '';
+      return;
+    }
+    box.innerHTML = [
+      { k: '보수적', v: f.conservative, cls: '', d: '최근 추세 하단 기준' },
+      { k: '기준', v: f.base, cls: 'base', d: '가중평균 60% + 회귀 40%' },
+      { k: '낙관적', v: f.optimistic, cls: '', d: '최근 추세 상단 기준' }
+    ].map(function (s) {
+      return '<div class="box ' + s.cls + '"><div class="k">' + s.k + '</div><div class="v">' + fmtEok(s.v) + '</div><div class="d">' + s.d + '</div></div>';
+    }).join('');
+
+    var slope = f.slopePerMonth;
+    var parts = [];
+    parts.push('최근 ' + f.n + '건(기준일 ' + dLabel(f.baseDate) + ')으로 계산했습니다.');
+    parts.push('월평균 ' + fmtEok(f.wma) + ', 최근 추세 기울기 ' + (slope >= 0 ? '+' : '') + Math.round(slope).toLocaleString('ko-KR') + '만원/월.');
+    if (f.lstMed) parts.push('현재 호가 중간값 ' + fmtEok(f.lstMed) + '(' + fmtEok(f.lstMin) + '~' + fmtEok(f.lstMax) + ').');
+    parts.push('가격 변동성(표준편차) ' + (f.cv * 100).toFixed(1) + '%를 폭에 반영했습니다.');
+    parts.push('시장 상황·금리·매물 적체에 따라 실제 결과는 달라질 수 있는 참고치입니다.');
+    basis.innerHTML = parts.join('<br>');
+
+    if (f && !state.calcTouched) {
+      setMoney('#calcPrice', f.base);
+      setMoney('#calcLoan', Number(meta().loanBalance) || '');
+      setMoney('#calcOther', Number(meta().otherCost) || '');
+    }
+    updateCalc();
+  }
+
+  function numOf(sel) {
+    var el = $(sel);
+    if (!el) return 0;
+    var v = String(el.value == null ? '' : el.value).replace(/[^0-9.-]/g, '');
+    return Number(v) || 0;
+  }
+  function setMoney(sel, v) {
+    var el = $(sel);
+    if (!el) return;
+    el.value = (v === '' || v === null || v === undefined || isNaN(Number(v))) ? '' : Math.round(Number(v)).toLocaleString('ko-KR');
+  }
+  function formatMoneyInput(el) {
+    var raw = String(el.value || '').replace(/[^0-9]/g, '');
+    el.value = raw ? Number(raw).toLocaleString('ko-KR') : '';
+  }
+
+  function updateCalc() {
+    var price = numOf('#calcPrice');
+    var loan = numOf('#calcLoan');
+    var other = numOf('#calcOther');
+    var rate;
+    if (state.feeMode === 'auto') {
+      rate = feeRateAuto(price);
+      $('#calcRate').value = price ? rate : '';
+      $('#calcRate').disabled = true;
+      $('#feeHint').textContent = '자동: ' + fmtEok(price) + ' 구간 상한 ' + rate + '% + 부가세 10%';
+    } else {
+      $('#calcRate').disabled = false;
+      rate = Number($('#calcRate').value) || 0;
+      $('#feeHint').textContent = '직접 입력한 요율로 계산합니다(부가세 10% 포함).';
+    }
+    var r = calcNet(price, loan, rate, other);
+    function deductions(label, val) {
+      return '<div class="line' + (val > 0 ? ' minus' : '') + '"><span>' + label + '</span><span>' + (val > 0 ? '−' + fmtMan(val) : '0') + '원</span></div>';
+    }
+    $('#calcResult').innerHTML =
+      '<div class="line"><span>예상 매도가</span><span>' + fmtMan(r.price) + '원</span></div>' +
+      deductions('잔여 대출', r.loan) +
+      deductions('중개보수 (' + (rate || 0) + '%)', r.fee) +
+      deductions('부가세(중개보수 10%)', r.vat) +
+      deductions('기타 비용', r.other) +
+      '<div class="total"><span class="k">예상 순수령액</span><span class="v">' + fmtWon(r.net) + '</span></div>';
+    return r;
+  }
+
+  function renderScenarios() {
+    var list = scenarios();
+    var el = $('#scenarioRows');
+    if (!list.length) {
+      el.innerHTML = '<div class="empty">저장한 시나리오가 없습니다.</div>';
+      return;
+    }
+    el.innerHTML = list.map(function (s) {
+      var price = Number(s.price) || 0, net = Number(s.net) || 0;
+      return '<button class="row" data-edit-scenario="' + esc(s.id) + '">' +
+        '<div class="l"><div class="t">' + esc(s.name || '시나리오') + '</div>' +
+        '<div class="s">' + esc(d2(s.createdAt)) + ' · 매도 ' + fmtEok(price) + ' · 대출 ' + fmtEok(s.loan) + ' · 수수료 ' + (s.rate || 0) + '%</div></div>' +
+        '<div class="r"><div class="p">' + fmtEok(net) + '</div><div class="m">순수령액</div></div></button>';
+    }).join('');
+  }
+
+  /* ───────────── 렌더: 전세 참고 */
+  function renderJeonse() {
+    var all = tradesJeonse();
+    var card = $('#jeonseCard');
+    if (!all.length) { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    var latest = all[all.length - 1];
+    var recent = withinMonths(all, 6);
+    var med = median(recent.map(function (t) { return t.price; }));
+    var saleAvg = summary().avg12 || (lastTrade() ? lastTrade().price : null);
+    var ratio = (med && saleAvg) ? med / saleAvg * 100 : null;
+    $('#jsLatest').textContent = fmtEok(latest.price);
+    $('#jsLatestD').textContent = dLabel(latest.date) + ' · ' + latest.floor + '층';
+    $('#jsMed').textContent = med ? fmtEok(med) : '-';
+    $('#jsMedD').textContent = recent.length + '건 기준';
+    $('#jsRatio').textContent = ratio ? ratio.toFixed(0) + '%' : '-';
+    $('#jeonseHint').textContent = '같은 면적의 전세 실거래(보증금)입니다. 매도 후 갈아타기·월세 전환 판단에 씁니다.';
+  }
+
+  function renderAll() {
+    renderHeader();
+    renderSummary();
+    renderChart();
+    renderJeonse();
+    renderTrades();
+    renderListings();
+    renderForecast();
+    renderScenarios();
+  }
+
+  /* ───────────── 화면 전환 */
+  function switchView(v) {
+    state.view = v;
+    ['trend', 'listings', 'forecast'].forEach(function (k) {
+      $('#view-' + k).classList.toggle('hidden', k !== v);
+    });
+    $$('.tabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.view === v)); });
+    if (v === 'trend') renderChart();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ───────────── 모달 */
+  function openSheet(title, html, actions) {
+    $('#sheetTitle').textContent = title;
+    $('#sheetBody').innerHTML = html;
+    $('#sheetActions').innerHTML = '';
+    (actions || []).forEach(function (a) {
+      var b = document.createElement('button');
+      b.className = 'btn ' + (a.cls || '');
+      b.textContent = a.label;
+      b.onclick = a.onClick;
+      $('#sheetActions').appendChild(b);
+    });
+    $('#sheetBg').classList.add('on');
+    $('#sheet').classList.add('on');
+  }
+  function closeSheet() {
+    $('#sheetBg').classList.remove('on');
+    $('#sheet').classList.remove('on');
+  }
+
+  /* ───────────── 서버 */
+  function apiLoad() {
+    if (!state.url) { finishLoad(); return; }
+    setConn('idle', '불러오는 중');
+    jsonp(state.url + (state.url.indexOf('?') >= 0 ? '&' : '?') + 'action=load')
+      .then(function (res) {
+        if (!res || res.ok === false) throw new Error((res && res.error) || '시트 응답 오류');
+        state.data = {
+          meta: res.meta || {}, trades: res.trades || [], listings: res.listings || [], scenarios: res.scenarios || []
+        };
+        state.demo = false;
+        if (!localStorage.getItem(LS.area)) {
+          var ma = Number(state.data.meta.area);
+          state.area = isNaN(ma) || !ma ? null : ma;
+        }
+        try { localStorage.setItem(LS.data, JSON.stringify(state.data)); } catch (e) {}
+        setConn('ok', '시트 연결됨');
+        finishLoad();
+      })
+      .catch(function (err) {
+        setConn('err', '시트 오류');
+        toast('시트에서 불러오지 못했습니다: ' + err.message);
+        finishLoad();
+      });
+  }
+  function finishLoad() {
+    renderAll();
+  }
+
+  function jsonp(url) {
+    return new Promise(function (resolve, reject) {
+      var cb = 'rp_cb_' + Math.random().toString(36).slice(2);
+      var s = document.createElement('script');
+      var to = setTimeout(function () { cleanup(); reject(new Error('응답 시간 초과')); }, 20000);
+      function cleanup() { clearTimeout(to); delete window[cb]; if (s.parentNode) s.parentNode.removeChild(s); }
+      window[cb] = function (data) { cleanup(); resolve(data); };
+      s.onerror = function () { cleanup(); reject(new Error('연결 실패')); };
+      s.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + cb;
+      document.body.appendChild(s);
+    });
+  }
+
+  /* Apps Script 웹 앱은 POST 응답을 브라우저에서 읽지 못하는 경우가 있어
+     보낸 뒤 잠시 기다렸다가 JSONP 로 다시 읽어 실제 반영을 확인합니다. */
+  function apiSave(kind, action, item) {
+    if (!state.url) return Promise.resolve({ ok: true, local: true });
+    var body = JSON.stringify({ action: action, kind: kind, item: item });
+    return fetch(state.url, {
+      method: 'POST', redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: body
+    }).then(function () { return true; });
+  }
+
+  /* ───────────── 로컬 데이터 갱신 */
+  function upsertLocal(kind, item, remove) {
+    var arr = state.data[kind] || (state.data[kind] = []);
+    var idx = arr.findIndex(function (x) { return String(x.id) === String(item.id); });
+    if (remove) { if (idx >= 0) arr.splice(idx, 1); }
+    else if (idx >= 0) arr[idx] = Object.assign({}, arr[idx], item);
+    else arr.push(item);
+    try { localStorage.setItem(LS.data, JSON.stringify(state.data)); } catch (e) {}
+  }
+
+  function saveItem(kind, action, item, after) {
+    upsertLocal(kind, item, action === 'delete');
+    renderAll();
+    if (after) after();
+    if (!state.url) return;
+    apiSave(kind, action, item).then(function () {
+      // 시트에 실제로 들어갔는지 확인
+      setTimeout(function () {
+        jsonp(state.url + (state.url.indexOf('?') >= 0 ? '&' : '?') + 'action=load').then(function (res) {
+          if (!res || res.ok === false) return;
+          var arr = res[kind] || [];
+          var exists = arr.some(function (x) { return String(x.id) === String(item.id); });
+          var ok = action === 'delete' ? !exists : exists;
+          if (!ok) toast('시트 반영을 확인하지 못했습니다. 잠시 뒤 다시 열어 확인해 주세요.');
+          else if (action !== 'delete' && (state.data[kind] || []).length !== arr.length) {
+            state.data[kind] = arr;
+            renderAll();
+          }
+        }).catch(function () {});
+      }, 900);
+    }).catch(function () {
+      toast('시트로 보내지 못했습니다. 이 기기에만 저장했습니다.');
+    });
+  }
+
+  /* ───────────── 폼: 거래 */
+  function tradeForm(t) {
+    var isNew = !t;
+    t = t || { id: uid('T'), date: todayISO(), price: '', floor: '', area: areaMain(), kind: '매매', canceled: false, dealType: '중개거래', memo: '' };
+    openSheet(isNew ? '거래 추가' : '거래 수정',
+      '<div class="field"><label>날짜</label><input type="date" id="f_date" value="' + esc(d2(t.date)) + '"></div>' +
+      '<div class="grid2">' +
+        '<div class="field"><label>금액 (만원)</label><input type="number" id="f_price" inputmode="numeric" value="' + (t.price || '') + '" placeholder="89000"></div>' +
+        '<div class="field"><label>층</label><input type="number" id="f_floor" inputmode="numeric" value="' + (t.floor || '') + '" placeholder="10"></div>' +
+      '</div>' +
+      '<div class="grid2">' +
+        '<div class="field"><label>구분</label><select id="f_kind"><option value="매매"' + (t.kind !== '전세' ? ' selected' : '') + '>매매</option><option value="전세"' + (t.kind === '전세' ? ' selected' : '') + '>전세(보증금)</option></select></div>' +
+        '<div class="field"><label>전용면적 (㎡)</label><input type="number" id="f_area" step="0.01" value="' + (t.area || '') + '"></div>' +
+      '</div>' +
+      '<div class="field"><label>거래유형</label><select id="f_deal"><option' + (t.dealType !== '직거래' ? ' selected' : '') + '>중개거래</option><option' + (t.dealType === '직거래' ? ' selected' : '') + '>직거래</option></select></div>' +
+      '<div class="field"><label><input type="checkbox" id="f_cancel"' + (t.canceled ? ' checked' : '') + ' style="width:auto;margin-right:6px">계약이 해제된 거래</label></div>' +
+      '<div class="field"><label>메모</label><input type="text" id="f_memo" value="' + esc(t.memo || '') + '" placeholder="선택"></div>',
+      [
+        { label: isNew ? '취소' : '삭제', cls: '', onClick: function () {
+            if (isNew) return closeSheet();
+            if (!confirm('이 거래를 지울까요?')) return;
+            saveItem('trades', 'delete', { id: t.id }, closeSheet);
+          } },
+        { label: '저장', cls: 'primary', onClick: function () {
+            var price = Number($('#f_price').value);
+            if (!price) return toast('금액을 넣어 주세요');
+            var item = {
+              id: t.id, date: $('#f_date').value || todayISO(), price: price,
+              floor: Number($('#f_floor').value) || 0, area: Number($('#f_area').value) || areaMain(),
+              kind: $('#f_kind').value, canceled: $('#f_cancel').checked ? 'Y' : 'N',
+              dealType: $('#f_deal').value, memo: $('#f_memo').value.trim()
+            };
+            saveItem('trades', isNew ? 'add' : 'update', item, closeSheet);
+            toast(isNew ? '거래를 추가했습니다' : '수정했습니다');
+          } }
+      ]);
+  }
+
+  /* ───────────── 폼: 호가 */
+  function listingForm(l) {
+    var isNew = !l;
+    l = l || { id: uid('L'), date: todayISO(), price: '', floor: '', direction: '', feature: '', agency: '', source: '직접 입력', status: '판매중' };
+    openSheet(isNew ? '호가 추가' : '호가 수정',
+      '<div class="grid2">' +
+        '<div class="field"><label>확인일</label><input type="date" id="l_date" value="' + esc(d2(l.date)) + '"></div>' +
+        '<div class="field"><label>호가 (만원)</label><input type="number" id="l_price" inputmode="numeric" value="' + (l.price || '') + '" placeholder="92000"></div>' +
+      '</div>' +
+      '<div class="grid2">' +
+        '<div class="field"><label>층</label><input type="number" id="l_floor" inputmode="numeric" value="' + (l.floor || '') + '" placeholder="18"></div>' +
+        '<div class="field"><label>향</label><input type="text" id="l_dir" value="' + esc(l.direction || '') + '" placeholder="남향"></div>' +
+      '</div>' +
+      '<div class="field"><label>특징</label><input type="text" id="l_feat" value="' + esc(l.feature || '') + '" placeholder="입주 가능, 로얄층"></div>' +
+      '<div class="field"><label>중개사</label><input type="text" id="l_agency" value="' + esc(l.agency || '') + '" placeholder="선택"></div>' +
+      '<div class="field"><label>상태</label><select id="l_status"><option' + (l.status !== '거래됨' ? ' selected' : '') + '>판매중</option><option' + (l.status === '거래됨' ? ' selected' : '') + '>거래됨</option></select></div>',
+      [
+        { label: isNew ? '취소' : '삭제', onClick: function () {
+            if (isNew) return closeSheet();
+            if (!confirm('이 호가를 지울까요?')) return;
+            saveItem('listings', 'delete', { id: l.id }, closeSheet);
+          } },
+        { label: '저장', cls: 'primary', onClick: function () {
+            var price = Number($('#l_price').value);
+            if (!price) return toast('호가를 넣어 주세요');
+            var item = {
+              id: l.id, date: $('#l_date').value || todayISO(), price: price,
+              floor: Number($('#l_floor').value) || 0, direction: $('#l_dir').value.trim(),
+              feature: $('#l_feat').value.trim(), agency: $('#l_agency').value.trim(),
+              source: l.source || '직접 입력', status: $('#l_status').value
+            };
+            saveItem('listings', isNew ? 'add' : 'update', item, closeSheet);
+            toast(isNew ? '호가를 추가했습니다' : '수정했습니다');
+          } }
+      ]);
+  }
+
+  /* ───────────── 시나리오 */
+  function saveScenario() {
+    var price = numOf('#calcPrice');
+    if (!price) return toast('예상 매도가를 먼저 넣어 주세요');
+    var r = calcNet(price, numOf('#calcLoan'), state.feeMode === 'auto' ? feeRateAuto(price) : $('#calcRate').value, numOf('#calcOther'));
+    var name = prompt('시나리오 이름', fmtEok(price) + ' 매도');
+    if (name === null) return;
+    var item = {
+      id: uid('S'), createdAt: todayISO(), name: name || fmtEok(price) + ' 매도',
+      price: price, loan: r.loan, rate: state.feeMode === 'auto' ? feeRateAuto(price) : (Number($('#calcRate').value) || 0),
+      other: r.other, net: r.net, memo: ''
+    };
+    saveItem('scenarios', 'add', item, function () { toast('시나리오를 저장했습니다'); });
+  }
+
+  function scenarioEdit(id) {
+    var s = scenarios().find(function (x) { return String(x.id) === String(id); });
+    if (!s) return;
+    openSheet('시나리오', '<div class="kv">' + esc(s.name) + '<br>생성 ' + esc(d2(s.createdAt)) +
+      '<br>예상 매도가 ' + fmtEok(s.price) + '<br>잔여 대출 ' + fmtEok(s.loan) +
+      '<br>중개보수 ' + (s.rate || 0) + '%<br>기타 비용 ' + fmtEok(s.other) +
+      '<br><b>예상 순수령액 ' + fmtEok(s.net) + '</b></div>',
+      [
+        { label: '닫기', onClick: closeSheet },
+        { label: '이 값으로 계산기 채우기', cls: 'primary', onClick: function () {
+            state.calcTouched = true;
+            setMoney('#calcPrice', s.price); setMoney('#calcLoan', s.loan); setMoney('#calcOther', s.other);
+            state.feeMode = 'manual';
+            $$('#feeMode button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.fee === 'manual')); });
+            $('#calcRate').value = s.rate; updateCalc(); closeSheet(); switchView('forecast');
+          } }
+      ]);
+  }
+
+  /* ───────────── 설정 */
+  function openSettings() {
+    var m = meta();
+    openSheet('설정',
+      '<div class="field"><label>구글 시트 웹앱 주소 (/exec)</label>' +
+      '<input type="text" id="s_url" value="' + esc(state.url || '') + '" placeholder="https://script.google.com/macros/s/.../exec"></div>' +
+      '<div class="note">시트의 Apps Script를 웹 앱으로 배포하면 나오는 주소입니다. 연결되면 주소창이 <code>#s=…</code> 로 바뀌고, 그 주소를 홈 화면에 추가하면 다음부터 바로 열립니다.</div>' +
+      '<div class="field" style="margin-top:14px"><label>추적 전용면적 (㎡)</label>' +
+      '<input type="number" id="s_area" step="0.01" value="' + (m.area || areaMain()) + '"></div>' +
+      '<div class="note">시트에 여러 평형이 있으면 이 면적만 골라 추이·예측에 씁니다. (예: 82.38)</div>' +
+      '<div class="note" id="s_status"></div>',
+      [
+        { label: '닫기', onClick: closeSheet },
+        { label: '연결', cls: 'primary', onClick: function () {
+            var url = $('#s_url').value.trim();
+            var area = Number($('#s_area').value);
+            if (area) { localStorage.setItem(LS.area, String(area)); state.area = area; }
+            if (!url) {
+              localStorage.removeItem(LS.url); state.url = ''; state.demo = !state.data;
+              closeSheet(); renderAll(); return;
+            }
+            state.url = url;
+            localStorage.setItem(LS.url, url);
+            try { history.replaceState(null, '', location.pathname + '#s=' + b64encode(url)); } catch (e) {}
+            closeSheet();
+            apiLoad();
+          } }
+      ]);
+  }
+
+  /* ───────────── 이벤트 */
+  function bindEvents() {
+    $$('.tabs button').forEach(function (b) {
+      b.addEventListener('click', function () { switchView(b.dataset.view); });
+    });
+    $$('#periodSeg button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.period = b.dataset.period;
+        $$('#periodSeg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        renderChart(); renderTrades();
+      });
+    });
+    $$('#feeMode button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.feeMode = b.dataset.fee;
+        $$('#feeMode button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        updateCalc();
+      });
+    });
+    ['#calcPrice', '#calcLoan', '#calcOther', '#calcRate'].forEach(function (sel) {
+      $(sel).addEventListener('input', function () { state.calcTouched = true; updateCalc(); });
+      $(sel).addEventListener('blur', function () { if (sel !== '#calcRate') { formatMoneyInput($(sel)); updateCalc(); } });
+    });
+    $('#btnSettings').addEventListener('click', openSettings);
+    $('#btnDemoConnect').addEventListener('click', openSettings);
+    var rt = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(rt);
+      rt = setTimeout(function () { if (state.view === 'trend') renderChart(); }, 150);
+    });
+    $('#btnAddTrade').addEventListener('click', function () { tradeForm(null); });
+    $('#btnAddListing').addEventListener('click', function () { listingForm(null); });
+    $('#btnSaveScenario').addEventListener('click', saveScenario);
+    $('#sheetBg').addEventListener('click', closeSheet);
+
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-edit-trade]');
+      if (t) {
+        var id = t.getAttribute('data-edit-trade');
+        var tr = tradesAll().find(function (x) { return String(x.id) === id; });
+        if (tr) tradeForm(tr);
+        return;
+      }
+      var l = e.target.closest('[data-edit-listing]');
+      if (l) {
+        var lid = l.getAttribute('data-edit-listing');
+        var ls = listings().find(function (x) { return String(x.id) === lid; });
+        if (ls) listingForm(ls);
+        return;
+      }
+      var s = e.target.closest('[data-edit-scenario]');
+      if (s) { scenarioEdit(s.getAttribute('data-edit-scenario')); }
+    });
+  }
+
+  /* ───────────── 시작 */
+  function init() {
+    var params = new URLSearchParams(location.search);
+    var hash = location.hash.replace(/^#/, '');
+    var conn = '';
+    if (/^s=/.test(hash)) {
+      var v = hash.slice(2);
+      conn = /^https?:/i.test(v) ? v : b64decode(v);
+    } else if (/^https?:/i.test(hash)) {
+      conn = hash;
+    } else if (params.get('s')) {
+      conn = params.get('s');
+    }
+    var storedUrl = localStorage.getItem(LS.url) || '';
+    if (conn) { state.url = conn; try { localStorage.setItem(LS.url, conn); } catch (e) {} }
+    else if (storedUrl) state.url = storedUrl;
+
+    var areaStored = Number(localStorage.getItem(LS.area));
+    state.area = areaStored || null;
+
+    var forceDemo = params.get('demo') === '1';
+    state.forceDemo = forceDemo;
+    var cached = null;
+    try { cached = JSON.parse(localStorage.getItem(LS.data) || 'null'); } catch (e) {}
+    if (forceDemo) { state.data = demoData(); state.demo = true; }
+    else if (cached && cached.meta) { state.data = cached; state.demo = !state.url; }
+    else { state.data = demoData(); state.demo = true; }
+
+    if (!state.area) {
+      var a = Number(localStorage.getItem(LS.area));
+      state.area = isNaN(a) || !a ? null : a;
+    }
+
+    bindEvents();
+    renderAll();
+    switchView('trend');
+    apiLoad();
+
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
